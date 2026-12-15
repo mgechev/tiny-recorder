@@ -6,7 +6,7 @@ Minimalist in-browser audio recorder with waveform trimming, Light & Dark modes,
 
 - **Record & Stop**: Captures 48 kHz PCM directly from your microphone via `AudioWorklet`.
 - **Trim Waveform**: Drag the left and right handles to select the exact clip you want, with instant trimmed playback.
-- **SpectroStream Compression (`.sstr`)**: Runs Google DeepMind's **SpectroStream** ONNX encoder & decoder directly in the browser via `onnxruntime-web` in a Web Worker, packing 12 RVQ codebooks at 10 bits/token (**3.0 kbps ≈ 22.5 KB/minute**).
+- **SpectroStream Compression (`.sstr`) + `.webm` Export**: Defaults to Google DeepMind's **SpectroStream** ONNX encoder & decoder directly in the browser via `onnxruntime-web` (**3.0 kbps ≈ 22.5 KB/minute**, ~500× smaller than WAV), with a split dropdown to also export standard **`.webm` (Opus)** files via WebCodecs.
 - **Re-open & Play `.sstr`**: Drag and drop (or click **Open `.sstr`**) to decode and listen to any saved `.sstr` recording right in the browser.
 - **Minimalist Light & Dark Mode**: Respects system preference with a one-click theme toggle.
 

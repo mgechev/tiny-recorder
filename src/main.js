@@ -3,8 +3,8 @@ import { createAudioCapture } from './audioCapture.js';
 import { createAudioPlayer } from './audioPlayer.js';
 import { createWaveformTrimmer } from './waveformTrimmer.js';
 import { createSpectroStreamClient } from './spectrostreamClient.js';
+import { createSaveControl, runAudioExport } from './saveControl.js';
 import {
-  packSstr,
   unpackSstr,
   estimateWavBytes,
   estimateSstrBytes,
@@ -34,6 +34,9 @@ const el = {
   btnReset: document.getElementById('btn-reset'),
   btnAb: document.getElementById('btn-ab'),
   btnSave: document.getElementById('btn-save'),
+  btnSaveMenu: document.getElementById('btn-save-menu'),
+  saveMenu: document.getElementById('save-menu'),
+  saveSplit: document.getElementById('save-split'),
 };
 
 const state = {
@@ -81,19 +84,22 @@ const codec = createSpectroStreamClient({
   },
 });
 
+const saveControl = createSaveControl({
+  splitEl: el.saveSplit,
+  mainBtn: el.btnSave,
+  caretBtn: el.btnSaveMenu,
+  menuEl: el.saveMenu,
+  onSelectExport: (format) => handleExport(format),
+});
+
 function showError(msg) {
-  if (!msg) {
-    el.errorBanner.classList.add('hidden');
-    el.errorBanner.textContent = '';
-    return;
-  }
-  el.errorBanner.textContent = msg;
-  el.errorBanner.classList.remove('hidden');
+  el.errorBanner.classList.toggle('hidden', !msg);
+  el.errorBanner.textContent = msg || '';
 }
 
 function setBusy(isBusy, label = '') {
   state.busy = isBusy;
-  el.btnSave.disabled = isBusy;
+  saveControl.setDisabled(isBusy);
   el.btnPlay.disabled = isBusy;
   el.btnReset.disabled = isBusy;
   el.btnAb.disabled = isBusy;
@@ -136,6 +142,7 @@ function syncUi() {
   el.btnPlay.textContent = player.playing ? '⏸ Pause' : '▶ Play';
   el.btnAb.classList.toggle('hidden', !state.decodedPcm);
   el.btnAb.textContent = state.playDecoded ? 'A/B: SpectroStream' : 'A/B: Original';
+  saveControl.sync();
 
   if (state.mode === 'idle') {
     el.timecode.textContent = '00:00.0';
@@ -187,9 +194,11 @@ async function toggleRecording() {
     });
   } catch (err) {
     resetToIdle();
-    showError(err?.name === 'NotAllowedError'
-      ? 'Microphone permission denied. Allow microphone access to record.'
-      : err?.message || 'Unable to access microphone.');
+    showError(
+      err?.name === 'NotAllowedError'
+        ? 'Microphone permission denied. Allow microphone access to record.'
+        : err?.message || 'Unable to access microphone.',
+    );
   }
 }
 
@@ -249,44 +258,24 @@ function startPlaybackFrom(startFrac = null) {
   syncUi();
 }
 
-function triggerDownload(bytes, filename) {
-  const blob = new Blob([bytes], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-async function compressAndSave() {
+async function handleExport(format) {
   if (state.mode !== 'trim' || state.busy || !state.originalPcm) return;
   showError('');
   player.stop();
-  setBusy(true, 'Loading SpectroStream Encoder…');
+  setBusy(true, format === 'webm' ? 'Encoding .webm (Opus)…' : 'Loading SpectroStream Encoder…');
 
   try {
-    const slice = getTrimmedSlice();
-    const encoded = await codec.encode(slice.interleaved, slice.samplePairs);
-    const sstrBytes = packSstr({
-      codes: encoded.codes,
-      numFrames: encoded.numFrames,
-      trimmedSamples: encoded.trimmedSamples,
+    const result = await runAudioExport({
+      format,
+      slice: getTrimmedSlice(),
       sampleRate: state.sampleRate,
+      codec,
     });
-    state.lastSavedSstrBytes = sstrBytes.byteLength;
-
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const filename = `recording-${stamp}.sstr`;
-    triggerDownload(sstrBytes, filename);
-    const wavBytes = estimateWavBytes(slice.samplePairs);
-    const ratio = Math.round(wavBytes / Math.max(1, sstrBytes.byteLength));
+    if (result.sstrBytes) state.lastSavedSstrBytes = result.sstrBytes;
     syncUi();
-    el.subline.textContent = `Saved ${filename} · ${formatBytes(wavBytes)} → ${formatBytes(sstrBytes.byteLength)} (${ratio}× smaller)`;
+    el.subline.textContent = result.summary;
   } catch (err) {
-    showError(`Compression failed: ${err.message}`);
+    showError(`${format === 'webm' ? 'WebM' : 'SpectroStream'} export failed: ${err.message}`);
   } finally {
     setBusy(false);
   }
@@ -315,7 +304,6 @@ async function openSstrFile(file) {
 // --- Event Wiring ---
 el.btnRecord.addEventListener('click', toggleRecording);
 el.btnReset.addEventListener('click', resetToIdle);
-el.btnSave.addEventListener('click', compressAndSave);
 el.btnPlay.addEventListener('click', () => {
   if (player.playing) {
     player.stop();

@@ -60,7 +60,27 @@
         </div>
         <div class="trim-group">
           <button class="pill-btn ghost hidden" id="btn-ab" type="button" title="Compare original audio vs SpectroStream reconstruction">A/B: Original</button>
-          <button class="pill-btn primary" id="btn-save" type="button">Save .sstr</button>
+          <div class="save-split" id="save-split">
+            <button class="pill-btn primary save-main" id="btn-save" type="button">Save .sstr</button>
+            <button
+              class="pill-btn primary save-caret"
+              id="btn-save-menu"
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-label="Choose export format"
+            >▾</button>
+            <div class="save-menu hidden" id="save-menu" role="menu" aria-label="Export format">
+              <button class="save-option active" data-format="sstr" role="menuitemradio" aria-checked="true" type="button">
+                <span class="so-name">.sstr</span>
+                <span class="so-meta">SpectroStream · ~3 kbps</span>
+              </button>
+              <button class="save-option" data-format="webm" role="menuitemradio" aria-checked="false" type="button">
+                <span class="so-name">.webm</span>
+                <span class="so-meta">Opus · standard audio</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </footer>

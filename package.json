@@ -10,7 +10,8 @@
     "preview": "vite preview --port 5178"
   },
   "dependencies": {
-    "onnxruntime-web": "^1.21.0"
+    "onnxruntime-web": "^1.21.0",
+    "webm-muxer": "^5.1.4"
   },
   "devDependencies": {
     "vite": "^6.2.0"
