@@ -352,7 +352,7 @@ if (new URLSearchParams(window.location.search).get('demo') === '1') {
   for (let i = 0; i < n; i++) {
     const t = i / sr;
     const env = Math.exp(-t * 1.2) * (0.7 + 0.3 * Math.sin(t * Math.PI * 4));
-    const v = 0.38 * env * (Math.sin(2 * Math.PI * 220 * t) + 0.6 * Math.sin(2 * Math.PI * 329.63 * t));
+    const v = 0.65 * env * (Math.sin(2 * Math.PI * 220 * t) + 0.55 * Math.sin(2 * Math.PI * 329.63 * t));
     demo[i * 2] = v;
     demo[i * 2 + 1] = v * 0.92;
   }

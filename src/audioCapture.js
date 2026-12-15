@@ -56,6 +56,26 @@ function computePeak(samples) {
   return max;
 }
 
+const TARGET_PEAK = 0.88;
+const SILENCE_FLOOR = 0.002;
+const MAX_GAIN_BOOST = 16;
+
+/**
+ * Gently normalizes quiet microphone recordings up to -1.1 dB (0.88 peak)
+ * while leaving pure silence untouched and preventing clipping.
+ */
+export function normalizeInterleavedPcm(interleaved) {
+  const peak = computePeak(interleaved);
+  if (peak < SILENCE_FLOOR || peak >= TARGET_PEAK) return interleaved;
+
+  const gain = Math.min(MAX_GAIN_BOOST, TARGET_PEAK / peak);
+  const out = new Float32Array(interleaved.length);
+  for (let i = 0; i < interleaved.length; i++) {
+    out[i] = Math.max(-0.99, Math.min(0.99, interleaved[i] * gain));
+  }
+  return out;
+}
+
 /**
  * Captures live microphone audio into 48 kHz interleaved stereo Float32 PCM
  * with real-time amplitude updates for the live waveform.
@@ -77,7 +97,7 @@ export function createAudioCapture() {
       audio: {
         echoCancellation: false,
         noiseSuppression: false,
-        autoGainControl: false,
+        autoGainControl: true,
       },
     });
 
@@ -132,7 +152,8 @@ export function createAudioCapture() {
     }
 
     const rawInterleaved = mergeChunksToInterleaved(chunks);
-    const interleaved = resampleInterleaved(rawInterleaved, sampleRate, SPECTROSTREAM_SAMPLE_RATE);
+    const resampled = resampleInterleaved(rawInterleaved, sampleRate, SPECTROSTREAM_SAMPLE_RATE);
+    const interleaved = normalizeInterleavedPcm(resampled);
     chunks = [];
 
     return {
