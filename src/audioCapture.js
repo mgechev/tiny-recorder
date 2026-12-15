@@ -1,20 +1,9 @@
 import { SPECTROSTREAM_SAMPLE_RATE } from './sstrFormat.js';
 
-const WORKLET_CODE = `
-class PcmCaptureProcessor extends AudioWorkletProcessor {
-  process(inputs) {
-    const input = inputs[0];
-    if (!input || !input.length) return true;
-    const ch0 = input[0];
-    const ch1 = input[1] || ch0;
-    const copyL = new Float32Array(ch0);
-    const copyR = new Float32Array(ch1);
-    this.port.postMessage({ left: copyL, right: copyR }, [copyL.buffer, copyR.buffer]);
-    return true;
-  }
-}
-registerProcessor('pcm-capture-processor', PcmCaptureProcessor);
-`;
+const WORKLET_URL = new URL('./pcmCaptureWorklet.js', import.meta.url).href;
+const TARGET_PEAK = 0.88;
+const SILENCE_FLOOR = 0.002;
+const MAX_GAIN_BOOST = 16;
 
 function resampleInterleaved(interleaved, srcRate, dstRate) {
   if (srcRate === dstRate) return interleaved;
@@ -56,10 +45,6 @@ function computePeak(samples) {
   return max;
 }
 
-const TARGET_PEAK = 0.88;
-const SILENCE_FLOOR = 0.002;
-const MAX_GAIN_BOOST = 16;
-
 /**
  * Gently normalizes quiet microphone recordings up to -1.1 dB (0.88 peak)
  * while leaving pure silence untouched and preventing clipping.
@@ -77,84 +62,103 @@ export function normalizeInterleavedPcm(interleaved) {
 }
 
 /**
- * Captures live microphone audio into 48 kHz interleaved stereo Float32 PCM
- * with real-time amplitude updates for the live waveform.
+ * Captures live microphone audio into 48 kHz interleaved stereo Float32 PCM.
+ * Creates AudioContext synchronously on user gesture and supports clean repeated recordings.
  */
 export function createAudioCapture() {
   let stream = null;
   let audioCtx = null;
   let workletNode = null;
   let sourceNode = null;
+  let muteGain = null;
   let chunks = [];
   let sampleRate = SPECTROSTREAM_SAMPLE_RATE;
   let totalFramesCaptured = 0;
 
-  async function start({ onLevel }) {
-    chunks = [];
-    totalFramesCaptured = 0;
-
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: true,
-      },
-    });
-
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AudioCtx({ sampleRate: SPECTROSTREAM_SAMPLE_RATE });
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
-    sampleRate = audioCtx.sampleRate;
-
-    const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
-    const url = URL.createObjectURL(blob);
-    try {
-      await audioCtx.audioWorklet.addModule(url);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-
-    sourceNode = audioCtx.createMediaStreamSource(stream);
-    workletNode = new AudioWorkletNode(audioCtx, 'pcm-capture-processor');
-    workletNode.port.onmessage = (event) => {
-      const { left, right } = event.data;
-      chunks.push({ left, right });
-      totalFramesCaptured += left.length;
-      if (onLevel) {
-        onLevel(computePeak(left), totalFramesCaptured / sampleRate);
-      }
-    };
-
-    const muteGain = audioCtx.createGain();
-    muteGain.gain.value = 0;
-    sourceNode.connect(workletNode);
-    workletNode.connect(muteGain);
-    muteGain.connect(audioCtx.destination);
-  }
-
-  async function stop() {
+  async function cleanup() {
     if (workletNode) {
       workletNode.port.onmessage = null;
-      workletNode.disconnect();
+      try { workletNode.disconnect(); } catch { /* ignore */ }
       workletNode = null;
     }
     if (sourceNode) {
-      sourceNode.disconnect();
+      try { sourceNode.disconnect(); } catch { /* ignore */ }
       sourceNode = null;
+    }
+    if (muteGain) {
+      try { muteGain.disconnect(); } catch { /* ignore */ }
+      muteGain = null;
     }
     if (stream) {
       stream.getTracks().forEach((track) => track.stop());
       stream = null;
     }
     if (audioCtx) {
-      await audioCtx.close();
+      const ctx = audioCtx;
       audioCtx = null;
+      if (ctx.state !== 'closed') {
+        try { await ctx.close(); } catch { /* ignore */ }
+      }
     }
+  }
 
-    const rawInterleaved = mergeChunksToInterleaved(chunks);
-    const resampled = resampleInterleaved(rawInterleaved, sampleRate, SPECTROSTREAM_SAMPLE_RATE);
-    const interleaved = normalizeInterleavedPcm(resampled);
+  async function start({ onLevel }) {
+    // Create AudioContext synchronously INSIDE the click gesture (critical on Safari/iOS!)
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const prevCleanup = cleanup();
+    const nextCtx = new AudioCtx();
+    nextCtx.resume().catch(() => {});
+    await prevCleanup;
+
+    audioCtx = nextCtx;
     chunks = [];
+    totalFramesCaptured = 0;
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: true,
+        },
+      });
+
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      sampleRate = audioCtx.sampleRate;
+
+      await audioCtx.audioWorklet.addModule(WORKLET_URL);
+
+      sourceNode = audioCtx.createMediaStreamSource(stream);
+      workletNode = new AudioWorkletNode(audioCtx, 'pcm-capture-processor');
+      workletNode.port.onmessage = (event) => {
+        const { left, right } = event.data;
+        chunks.push({ left, right });
+        totalFramesCaptured += left.length;
+        if (onLevel) {
+          onLevel(computePeak(left), totalFramesCaptured / sampleRate);
+        }
+      };
+
+      muteGain = audioCtx.createGain();
+      muteGain.gain.value = 0;
+      sourceNode.connect(workletNode);
+      workletNode.connect(muteGain);
+      muteGain.connect(audioCtx.destination);
+    } catch (err) {
+      await cleanup();
+      throw err;
+    }
+  }
+
+  async function stop() {
+    const captured = chunks;
+    const capturedRate = sampleRate;
+    chunks = [];
+    await cleanup();
+
+    const rawInterleaved = mergeChunksToInterleaved(captured);
+    const resampled = resampleInterleaved(rawInterleaved, capturedRate, SPECTROSTREAM_SAMPLE_RATE);
+    const interleaved = normalizeInterleavedPcm(resampled);
 
     return {
       interleaved,

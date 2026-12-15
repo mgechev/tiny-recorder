@@ -42,6 +42,7 @@ const el = {
 const state = {
   mode: 'idle', // 'idle' | 'recording' | 'trim'
   busy: false,
+  transitioning: false,
   originalPcm: null,
   decodedPcm: null,
   playDecoded: false,
@@ -162,10 +163,11 @@ function syncUi() {
 }
 
 async function toggleRecording() {
-  if (state.busy) return;
+  if (state.busy || state.transitioning) return;
   showError('');
 
   if (state.mode === 'recording') {
+    state.transitioning = true;
     try {
       const rec = await capture.stop();
       if (rec.samplePairs < 480) {
@@ -177,10 +179,14 @@ async function toggleRecording() {
     } catch (err) {
       resetToIdle();
       showError(err.message || 'Could not stop microphone recording.');
+    } finally {
+      state.transitioning = false;
     }
     return;
   }
 
+  state.transitioning = true;
+  player.clear();
   try {
     state.mode = 'recording';
     trimmer.setRecording();
@@ -199,11 +205,14 @@ async function toggleRecording() {
         ? 'Microphone permission denied. Allow microphone access to record.'
         : err?.message || 'Unable to access microphone.',
     );
+  } finally {
+    state.transitioning = false;
   }
 }
 
 function loadAudioBuffer(interleaved, sampleRate) {
   player.stop();
+  player.preload(interleaved, sampleRate);
   state.mode = 'trim';
   state.originalPcm = interleaved;
   state.decodedPcm = null;
@@ -218,7 +227,7 @@ function loadAudioBuffer(interleaved, sampleRate) {
 }
 
 function resetToIdle() {
-  player.stop();
+  player.clear();
   state.mode = 'idle';
   state.originalPcm = null;
   state.decodedPcm = null;

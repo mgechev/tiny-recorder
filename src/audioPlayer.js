@@ -1,33 +1,39 @@
-import { SPECTROSTREAM_SAMPLE_RATE } from './sstrFormat.js';
+import { encodeStereoWav, SPECTROSTREAM_SAMPLE_RATE } from './sstrFormat.js';
 
 /**
- * Precision Web Audio playback over a trimmed [startSec, endSec] range
- * with smooth playhead progress callbacks.
+ * Reliable trimmed playback via native HTMLAudioElement (in-memory WAV Blob URL).
+ * Routes to full-volume loudspeaker on mobile/iOS and avoids leaving a competing
+ * AudioContext open when recording subsequent clips.
  */
 export function createAudioPlayer() {
-  let audioCtx = null;
-  let sourceNode = null;
+  const audioEl = new Audio();
+  audioEl.preload = 'auto';
+  audioEl.playsInline = true;
+
+  let currentUrl = null;
+  let currentSource = null;
   let rafId = null;
   let isPlaying = false;
+  let activeEndSec = 0;
+  let activeOnProgress = null;
+  let activeOnEnded = null;
 
-  function ensureContext() {
-    if (!audioCtx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AudioCtx({ sampleRate: SPECTROSTREAM_SAMPLE_RATE });
+  function revokeUrl() {
+    if (currentUrl) {
+      URL.revokeObjectURL(currentUrl);
+      currentUrl = null;
     }
-    return audioCtx;
+    currentSource = null;
   }
 
-  function toAudioBuffer(ctx, interleaved, sampleRate) {
-    const frames = interleaved.length / 2;
-    const buffer = ctx.createBuffer(2, frames, sampleRate);
-    const chL = buffer.getChannelData(0);
-    const chR = buffer.getChannelData(1);
-    for (let i = 0; i < frames; i++) {
-      chL[i] = interleaved[i * 2];
-      chR[i] = interleaved[i * 2 + 1];
-    }
-    return buffer;
+  function ensureLoaded(interleaved, sampleRate) {
+    if (currentSource === interleaved && currentUrl) return;
+    revokeUrl();
+    const wavBytes = encodeStereoWav(interleaved, sampleRate || SPECTROSTREAM_SAMPLE_RATE);
+    const blob = new Blob([wavBytes], { type: 'audio/wav' });
+    currentUrl = URL.createObjectURL(blob);
+    currentSource = interleaved;
+    audioEl.src = currentUrl;
   }
 
   function stop() {
@@ -36,56 +42,68 @@ export function createAudioPlayer() {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (sourceNode) {
-      try {
-        sourceNode.onended = null;
-        sourceNode.stop();
-        sourceNode.disconnect();
-      } catch {
-        // Source may already be stopped
-      }
-      sourceNode = null;
-    }
+    audioEl.pause();
+    activeOnProgress = null;
+    activeOnEnded = null;
   }
+
+  function clear() {
+    stop();
+    audioEl.removeAttribute('src');
+    audioEl.load();
+    revokeUrl();
+  }
+
+  function tick() {
+    if (!isPlaying) return;
+    const now = audioEl.currentTime;
+    if (activeOnProgress) activeOnProgress(Math.min(now, activeEndSec));
+    if (now >= activeEndSec - 0.015 || audioEl.ended) {
+      const doneCb = activeOnEnded;
+      stop();
+      if (doneCb) doneCb();
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  audioEl.addEventListener('ended', () => {
+    if (!isPlaying) return;
+    const doneCb = activeOnEnded;
+    stop();
+    if (doneCb) doneCb();
+  });
 
   async function play({ interleaved, sampleRate, startSec, endSec, onProgress, onEnded }) {
     stop();
-    const ctx = ensureContext();
-    if (ctx.state === 'suspended') await ctx.resume();
+    ensureLoaded(interleaved, sampleRate);
 
-    const buffer = toAudioBuffer(ctx, interleaved, sampleRate);
-    const clampedStart = Math.max(0, Math.min(startSec, buffer.duration));
-    const duration = Math.max(0.02, Math.min(endSec, buffer.duration) - clampedStart);
+    if (audioEl.readyState < 1) {
+      await new Promise((resolve) => {
+        audioEl.addEventListener('loadedmetadata', resolve, { once: true });
+      });
+    }
 
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    src.connect(ctx.destination);
+    activeEndSec = endSec;
+    activeOnProgress = onProgress;
+    activeOnEnded = onEnded;
+    audioEl.currentTime = Math.max(0, startSec);
 
-    const startedAt = ctx.currentTime;
     isPlaying = true;
-    sourceNode = src;
-
-    const tick = () => {
-      if (!isPlaying) return;
-      const elapsed = ctx.currentTime - startedAt;
-      const pos = Math.min(clampedStart + elapsed, clampedStart + duration);
-      if (onProgress) onProgress(pos);
-      if (elapsed < duration) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-
-    src.onended = () => {
+    try {
+      await audioEl.play();
+      rafId = requestAnimationFrame(tick);
+    } catch (err) {
       stop();
-      if (onEnded) onEnded();
-    };
-    src.start(0, clampedStart, duration);
+      throw err;
+    }
   }
 
   return {
+    preload: ensureLoaded,
     play,
     stop,
+    clear,
     get playing() {
       return isPlaying;
     },

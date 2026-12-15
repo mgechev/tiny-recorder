@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   packSstr,
   unpackSstr,
+  encodeStereoWav,
   estimateWavBytes,
   estimateSstrBytes,
   formatBytes,
@@ -40,4 +41,12 @@ test('should compute realistic ~500x compression ratio vs stereo 48 kHz WAV', ()
   assert.ok(wav / sstr > 480 && wav / sstr < 540);
   assert.equal(formatBytes(22500), '22.5 KB');
   assert.equal(formatTime(68.4), '01:08.4');
+});
+
+test('should encode valid 48 kHz 16-bit stereo RIFF WAV header and samples', () => {
+  const pcm = new Float32Array([0.5, -0.5, 1.0, -1.0]);
+  const wav = encodeStereoWav(pcm, 48000);
+  assert.equal(wav.byteLength, 44 + 8);
+  assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
+  assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
 });
