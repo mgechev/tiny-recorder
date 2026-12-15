@@ -1,6 +1,6 @@
 import { SPECTROSTREAM_SAMPLE_RATE } from './sstrFormat.js';
 
-const WORKLET_URL = new URL('./pcmCaptureWorklet.js', import.meta.url).href;
+const WORKLET_URL = './pcm-capture-processor.js';
 const TARGET_PEAK = 0.88;
 const SILENCE_FLOOR = 0.002;
 const MAX_GAIN_BOOST = 16;
