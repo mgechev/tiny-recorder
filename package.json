@@ -1,0 +1,18 @@
+{
+  "name": "tiny-recorder",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimalist in-browser audio recorder with waveform trimming and real SpectroStream neural audio compression.",
+  "scripts": {
+    "dev": "vite --port 5178",
+    "build": "vite build",
+    "preview": "vite preview --port 5178"
+  },
+  "dependencies": {
+    "onnxruntime-web": "^1.21.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

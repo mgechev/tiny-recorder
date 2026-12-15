@@ -1,0 +1,339 @@
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --pill: #f4f4f5;
+  --pill-hover: #e4e4e7;
+  --border: rgba(17, 17, 19, 0.11);
+  --border-strong: rgba(17, 17, 19, 0.22);
+  --fg: #111113;
+  --muted: #71717a;
+  --primary-bg: #111113;
+  --primary-fg: #ffffff;
+  --primary-hover: #27272a;
+  --record: #ef4444;
+  --record-ring: rgba(239, 68, 68, 0.38);
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme='dark'] {
+  --bg: #09090b;
+  --surface: #111114;
+  --pill: #18181b;
+  --pill-hover: #27272a;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --fg: #f4f4f5;
+  --muted: #71717a;
+  --primary-bg: #f4f4f5;
+  --primary-fg: #09090b;
+  --primary-hover: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.shell {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 22px 22px 24px;
+  border-radius: 18px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s ease;
+}
+
+.shell.drag-over {
+  border-color: var(--fg);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.brand-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.brand-dot.recording {
+  background: var(--record);
+  box-shadow: 0 0 10px var(--record-ring);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-pill,
+.theme-btn,
+.pill-btn {
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--pill);
+  color: var(--fg);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.icon-pill {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.icon-pill:hover {
+  color: var(--fg);
+  background: var(--pill-hover);
+}
+
+.theme-btn {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  padding: 0;
+}
+
+.theme-btn:hover {
+  background: var(--pill-hover);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.readout {
+  text-align: center;
+}
+
+.timecode {
+  font-family: var(--font-mono);
+  font-size: clamp(36px, 8vw, 48px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.subline {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wave-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 4px;
+}
+
+.waveform-canvas {
+  display: block;
+  width: 100%;
+  height: 108px;
+  touch-action: none;
+}
+
+.progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progress-track {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--pill);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--fg);
+  transition: width 0.15s ease;
+}
+
+.progress-text {
+  text-align: center;
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+
+.error-banner {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--record-ring);
+  color: var(--record);
+  font-size: 12px;
+  text-align: center;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+}
+
+.record-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.record-btn {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.record-btn:hover {
+  transform: scale(1.03);
+}
+
+.record-btn.recording {
+  border-color: var(--record-ring);
+}
+
+.record-shape {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--record);
+  transition: border-radius 0.15s ease, width 0.15s ease, height 0.15s ease;
+}
+
+.record-btn.recording .record-shape {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.hint.recording {
+  color: var(--record);
+  font-weight: 500;
+}
+
+.trim-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.trim-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pill-btn {
+  padding: 8px 15px;
+  min-height: 36px;
+}
+
+.pill-btn:hover:not(:disabled) {
+  background: var(--pill-hover);
+}
+
+.pill-btn.ghost {
+  background: transparent;
+  color: var(--muted);
+}
+
+.pill-btn.ghost:hover:not(:disabled) {
+  color: var(--fg);
+  background: var(--pill);
+}
+
+.pill-btn.primary {
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  border-color: transparent;
+  font-weight: 600;
+  padding: 8px 18px;
+}
+
+.pill-btn.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hidden {
+  display: none !important;
+}
+
+:where(button, input):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}

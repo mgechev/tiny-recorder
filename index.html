@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>tiny-recorder — SpectroStream Audio Recorder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <main class="shell" id="drop-zone">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="brand-dot" aria-hidden="true"></span>
+        <span>tiny-recorder</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-pill" id="btn-open-sstr" type="button" title="Open a saved .sstr recording">Open .sstr</button>
+        <input id="file-input-sstr" type="file" accept=".sstr" hidden />
+        <button class="theme-btn" id="btn-theme" type="button" aria-label="Toggle theme">☾</button>
+      </div>
+    </header>
+
+    <section class="stage" aria-label="Audio recorder and trimmer">
+      <div class="readout">
+        <div class="timecode" id="timecode" aria-live="off">00:00.0</div>
+        <div class="subline" id="subline">48 kHz · SpectroStream ready</div>
+      </div>
+
+      <div class="wave-card" id="wave-card">
+        <canvas id="waveform-canvas" class="waveform-canvas" aria-label="Audio waveform and trim selection"></canvas>
+      </div>
+
+      <div class="progress-wrap hidden" id="progress-wrap" role="status" aria-live="polite">
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-text" id="progress-text">Preparing SpectroStream…</div>
+      </div>
+
+      <div class="error-banner hidden" id="error-banner" role="alert"></div>
+    </section>
+
+    <footer class="controls">
+      <!-- Idle / Recording single focal button -->
+      <div class="record-bar" id="bar-record">
+        <button class="record-btn" id="btn-record" type="button" aria-label="Start recording">
+          <span class="record-shape" id="record-shape"></span>
+        </button>
+        <p class="hint" id="record-hint">Tap or press Space to record · or drop a .sstr file</p>
+      </div>
+
+      <!-- Review / Trim / Save controls -->
+      <div class="trim-bar hidden" id="bar-trim">
+        <div class="trim-group">
+          <button class="pill-btn" id="btn-play" type="button">▶ Play</button>
+          <button class="pill-btn ghost" id="btn-reset" type="button">↺ New</button>
+        </div>
+        <div class="trim-group">
+          <button class="pill-btn ghost hidden" id="btn-ab" type="button" title="Compare original audio vs SpectroStream reconstruction">A/B: Original</button>
+          <button class="pill-btn primary" id="btn-save" type="button">Save .sstr</button>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
